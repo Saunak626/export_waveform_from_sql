@@ -228,7 +228,7 @@ class CSVProcessor:
 class DataExporter:
     """数据导出执行器"""
     
-    def __init__(self, db_manager, output_base_dir='./export_output'):
+    def __init__(self, db_manager, output_base_dir='./output'):
         """初始化导出器"""
         self.db_manager = db_manager
         self.output_base_dir = output_base_dir
