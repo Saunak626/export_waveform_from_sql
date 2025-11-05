@@ -1,4 +1,5 @@
 offline_packages/
 data/
+wheelhouse/
 
 *.7z
