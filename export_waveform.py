@@ -59,31 +59,41 @@ class DatabaseManager:
     def check_data_exists(self, table_name, pid, start_timestamp, end_timestamp):
         """检查指定表中是否存在数据"""
         query = sql.SQL("""
-            SELECT 1 
-            FROM {table} 
-            WHERE pid = %s 
-              AND time_point BETWEEN %s AND %s 
+            SELECT 1
+            FROM {table} a
+            WHERE pid = %s
+              AND a.time_point BETWEEN %s AND %s
             LIMIT 1
         """).format(table=sql.Identifier(table_name))
-        
+
+        # 打印SQL调试信息
+        print(f"  [调试] 检查表: {table_name}")
+        print(f"  [调试] SQL: SELECT 1 FROM {table_name} a WHERE pid = '{pid}' AND a.time_point BETWEEN '{start_timestamp}' AND '{end_timestamp}' LIMIT 1")
+
         self.cursor.execute(query, (pid, start_timestamp, end_timestamp))
-        return self.cursor.fetchone() is not None
+        result = self.cursor.fetchone() is not None
+        print(f"  [调试] 结果: {'有数据' if result else '无数据'}\n")
+        return result
     
     def export_data(self, table_name, pid, start_timestamp, end_timestamp, output_file):
         """导出数据到CSV文件"""
         # 确定SELECT列
         if table_name == 'real_main_vigns':
-            select_clause = '*'
+            select_clause = 'a.*'
         else:
-            select_clause = 'time_point, point, data'
+            select_clause = 'a.time_point, a.point, a.data'
 
         query = f"""
             SELECT {select_clause}
-            FROM {table_name}
+            FROM {table_name} a
             WHERE pid = %s
-              AND time_point BETWEEN %s AND %s
-            ORDER BY time_point
+              AND a.time_point BETWEEN %s AND %s
+            ORDER BY a.time_point
         """
+
+        # 打印SQL调试信息
+        print(f"  [调试] 导出表: {table_name}")
+        print(f"  [调试] SQL: SELECT {select_clause} FROM {table_name} a WHERE pid = '{pid}' AND a.time_point BETWEEN '{start_timestamp}' AND '{end_timestamp}' ORDER BY a.time_point")
 
         try:
             # 执行查询
@@ -138,29 +148,37 @@ class CSVProcessor:
             start_time = row.get('开始时间', '').strip() or '00:00:00'
             end_time = row.get('结束时间', '').strip() or '23:59:59'
             pid = row.get('住院号', '').strip().strip('"\'')
-            
+
+            # 打印CSV解析调试信息
+            print(f"\n[调试] 处理CSV第 {row_num} 行:")
+            print(f"  原始数据 - 采集日期: '{date_str}', 开始时间: '{row.get('开始时间', '').strip()}', 结束时间: '{row.get('结束时间', '').strip()}', 住院号: '{pid}'")
+
             # 验证住院号格式
             if not pid.startswith('R'):
                 self.invalid_rows.append({
                     'row': row_num,
                     'reason': f'住院号 "{pid}" 格式不正确 (非R开头)'
                 })
+                print(f"  [✗] 住院号格式错误\n")
                 return
-            
+
             # 构建时间戳
             try:
                 start_timestamp = f"{date_str[:4]}-{date_str[4:6]}-{date_str[6:8]} {start_time}"
                 end_timestamp = f"{date_str[:4]}-{date_str[4:6]}-{date_str[6:8]} {end_time}"
                 datetime.fromisoformat(start_timestamp)  # 验证格式
                 datetime.fromisoformat(end_timestamp)
+                print(f"  转换后 - 开始时间: '{start_timestamp}', 结束时间: '{end_timestamp}'")
             except ValueError:
                 self.invalid_rows.append({
                     'row': row_num,
                     'reason': f'日期或时间格式错误: {date_str} {start_time}-{end_time}'
                 })
+                print(f"  [✗] 日期时间格式错误\n")
                 return
-            
+
             # 检查数据存在性
+            print(f"  开始检查数据库中的数据...")
             data_availability = {}
             for table in self.TABLES:
                 exists = self.db_manager.check_data_exists(
@@ -178,12 +196,16 @@ class CSVProcessor:
                     'end_timestamp': end_timestamp,
                     'data_availability': data_availability
                 })
-        
+                print(f"  [✓] 该行数据有效，已添加到任务列表\n")
+            else:
+                print(f"  [✗] 所有表都没有数据，该行无效\n")
+
         except Exception as e:
             self.invalid_rows.append({
                 'row': row_num,
                 'reason': f'处理错误: {str(e)}'
             })
+            print(f"  [✗] 处理异常: {str(e)}\n")
     
     def generate_report(self):
         """生成执行报告"""

@@ -1,0 +1,5 @@
+SELECT a.time_point,a.point,a.data from real_abp a where pid ='R469820';
+SELECT a.time_point,a.point,a.data from real_iiecg a where pid ='R469820';
+SELECT a.* from real_main_vigns a where pid ='R469820' and a.time_point > '2025-10-22 13:00:00';
+SELECT a.time_point,a.point,a.data from real_resp a where pid ='R469820';
+SELECT a.time point,a.point,a.data from real_spo2 a where pid ='R469820';
